@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+from apps.accounts.models import User
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.utils import timezone
@@ -14,7 +15,9 @@ class FullOrderFlowAPITests(TestCase):
         self.client = APIClient()
 
     def _auth(self, phone: str, role: str = "CUSTOMER") -> str:
-        send = self.client.post("/api/v1/auth/otp/send/", {"phone": phone}, format="json")
+        send = self.client.post(
+            "/api/v1/auth/otp/send/", {"phone": phone}, format="json"
+        )
         self.assertEqual(send.status_code, status.HTTP_200_OK)
         otp = send.json().get("debug_otp", "123456")
         verify = self.client.post(
@@ -26,6 +29,8 @@ class FullOrderFlowAPITests(TestCase):
         return verify.json()["access"]
 
     def test_end_to_end_order_flow(self):
+        User.objects.create_user(phone="9999000002", role=User.Role.RESTAURANT_ADMIN)
+        User.objects.create_user(phone="9999000003", role=User.Role.PLATFORM_ADMIN)
         customer_token = self._auth("9999000001", "CUSTOMER")
         owner_token = self._auth("9999000002", "RESTAURANT_ADMIN")
         admin_token = self._auth("9999000003", "PLATFORM_ADMIN")
@@ -142,6 +147,14 @@ class FullOrderFlowAPITests(TestCase):
             )
             self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
 
+            self.assertNotIn("delivery_pin", response.json())
+
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {customer_token}")
+        denied = self.client.post(
+            f"/api/v1/orders/{order_id}/verify-pin/", {"pin": pin}
+        )
+        self.assertEqual(denied.status_code, 403)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {owner_token}")
         verify = self.client.post(
             f"/api/v1/orders/{order_id}/verify-pin/",
             {"pin": pin},
@@ -155,7 +168,9 @@ class FullOrderFlowAPITests(TestCase):
 
     def test_auth_and_permission_guards(self):
         self.client.credentials()
-        self.assertEqual(self.client.get("/api/v1/orders/").status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(
+            self.client.get("/api/v1/orders/").status_code, status.HTTP_401_UNAUTHORIZED
+        )
 
         customer_token = self._auth("9999000101", "CUSTOMER")
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {customer_token}")
@@ -170,6 +185,17 @@ class FullOrderFlowAPITests(TestCase):
             format="json",
         )
         self.assertEqual(invalid.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_login_cannot_assign_roles_or_grant_restaurant_access(self):
+        for role in ("PLATFORM_ADMIN", "RESTAURANT_ADMIN"):
+            token = self._auth("9999000102", role)
+            self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+            self.assertEqual(
+                self.client.get("/api/v1/auth/me/").json()["role"], "CUSTOMER"
+            )
+            self.assertEqual(
+                self.client.post("/api/v1/restaurants/", {}).status_code, 403
+            )
 
     def test_openapi_schema(self):
         self.client.credentials()

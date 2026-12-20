@@ -23,6 +23,7 @@ export default function RestaurantMenuPage() {
   const totalItems = items.reduce((total, item) => total + item.quantity, 0);
   const total = getCartTotal(items);
 
+  if (restaurant.error || menu.error) return <main className="p-6"><p role="alert">{restaurant.error?.message || menu.error?.message}</p><Link href="/restaurants">Back to restaurants</Link></main>;
   if (!restaurant.data) return <main className="min-h-screen bg-background p-4">Loading restaurant...</main>;
 
   return (
@@ -36,6 +37,7 @@ export default function RestaurantMenuPage() {
         </div>
       </section>
       <section className="mx-auto grid max-w-6xl gap-4 px-4 py-6 md:grid-cols-2">
+        {menu.data?.results.length === 0 && <p>No meals available.</p>}
         {menu.data?.results.map((item) => <MenuItemCard key={item.id} item={item} restaurant={restaurant.data} />)}
       </section>
       {totalItems ? <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 p-3 backdrop-blur"><div className="mx-auto flex max-w-3xl items-center justify-between rounded-xl bg-primary p-3 text-white"><div><p className="font-semibold">{totalItems} items · {formatMoney(total)}</p><p className="text-xs text-white/70">Cart ready for checkout</p></div><Button asChild variant="secondary"><Link href="/cart"><ShoppingBag className="size-4" /> View cart</Link></Button></div></div> : null}

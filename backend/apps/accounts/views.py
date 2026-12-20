@@ -1,15 +1,26 @@
 from django.conf import settings
-from rest_framework import permissions, status
+from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework import serializers, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.serializers import SendOTPSerializer, UserSerializer, VerifyOTPSerializer
+from apps.accounts.serializers import (
+    SendOTPSerializer,
+    UserSerializer,
+    VerifyOTPSerializer,
+)
 from apps.accounts.services import OTPAuthService
 
 
 class SendOTPView(APIView):
     permission_classes = [permissions.AllowAny]
 
+    @extend_schema(
+        request=SendOTPSerializer,
+        responses=inline_serializer(
+            "OTPSent", fields={"detail": serializers.CharField()}
+        ),
+    )
     def post(self, request):
         serializer = SendOTPSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -26,6 +37,17 @@ class SendOTPView(APIView):
 class VerifyOTPView(APIView):
     permission_classes = [permissions.AllowAny]
 
+    @extend_schema(
+        request=VerifyOTPSerializer,
+        responses=inline_serializer(
+            "Session",
+            fields={
+                "access": serializers.CharField(),
+                "refresh": serializers.CharField(),
+                "user": UserSerializer(),
+            },
+        ),
+    )
     def post(self, request):
         serializer = VerifyOTPSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -40,5 +62,7 @@ class VerifyOTPView(APIView):
 
 
 class MeView(APIView):
+    serializer_class = UserSerializer
+
     def get(self, request):
         return Response(UserSerializer(request.user).data)

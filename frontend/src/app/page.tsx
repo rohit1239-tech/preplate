@@ -1,5 +1,7 @@
 "use client";
 
+import { demoMode } from "@/lib/config";
+
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Clock, MapPin, ShieldCheck, Truck } from "lucide-react";
@@ -10,7 +12,7 @@ import { useAuthStore } from "@/store";
 
 export default function Home() {
   const { user, clearSession } = useAuthStore();
-  const roleHref = user?.role === "RESTAURANT_ADMIN" ? "/restaurant/orders" : user?.role === "PLATFORM_ADMIN" ? "/admin" : "/orders";
+  const roleHref = user?.role === "RESTAURANT_ADMIN" ? "/restaurant" : user?.role === "PLATFORM_ADMIN" ? "/admin" : "/orders";
 
   return (
     <main className="min-h-screen bg-background text-text-primary">
@@ -47,11 +49,11 @@ export default function Home() {
                 <Link href="/restaurants">Browse restaurants</Link>
               </Button>
             </div>
-            <div className="mt-4 flex flex-wrap gap-2 text-sm text-white/75">
+            {demoMode && <div className="mt-4 flex flex-wrap gap-2 text-sm text-white/75">
               <a className="rounded-md bg-white/10 px-3 py-2 hover:bg-white/20" href="/login?role=CUSTOMER">Customer demo</a>
               <a className="rounded-md bg-white/10 px-3 py-2 hover:bg-white/20" href="/login?role=RESTAURANT_ADMIN">Restaurant admin demo</a>
               <a className="rounded-md bg-white/10 px-3 py-2 hover:bg-white/20" href="/login?role=PLATFORM_ADMIN">Platform admin demo</a>
-            </div>
+            </div>}
           </div>
         </div>
       </section>

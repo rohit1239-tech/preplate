@@ -1,3 +1,4 @@
+import { persist } from "zustand/middleware";
 import { create } from "zustand";
 import type { MenuItem, Restaurant } from "@/types";
 
@@ -15,7 +16,7 @@ interface LocalCartState {
   clear: () => void;
 }
 
-export const useLocalCartStore = create<LocalCartState>((set) => ({
+export const useLocalCartStore = create<LocalCartState>()(persist((set) => ({
   restaurant: null,
   items: [],
   setRestaurant: (restaurant) => set({ restaurant }),
@@ -40,7 +41,7 @@ export const useLocalCartStore = create<LocalCartState>((set) => ({
         .filter((item) => item.quantity > 0),
     })),
   clear: () => set({ restaurant: null, items: [] }),
-}));
+}), { name: "preplate-cart", skipHydration: true }));
 
 export function getCartTotal(items: LocalCartItem[]) {
   return items.reduce((total, item) => total + Number(item.menuItem.price) * item.quantity, 0);

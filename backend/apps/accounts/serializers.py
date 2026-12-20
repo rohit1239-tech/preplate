@@ -11,10 +11,9 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class SendOTPSerializer(serializers.Serializer):
-    phone = serializers.CharField(max_length=15)
+    phone = serializers.RegexField(r"^\+?[0-9]{10,15}$", max_length=15)
 
 
 class VerifyOTPSerializer(serializers.Serializer):
-    phone = serializers.CharField(max_length=15)
+    phone = serializers.RegexField(r"^\+?[0-9]{10,15}$", max_length=15)
     otp = serializers.CharField(max_length=6)
-    role = serializers.ChoiceField(choices=User.Role.choices, default=User.Role.CUSTOMER)

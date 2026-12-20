@@ -1,5 +1,6 @@
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
+from django.db import transaction
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 
@@ -9,8 +10,19 @@ from apps.orders.models import Order
 
 @receiver(post_save, sender=Order)
 def publish_order_status(sender, instance: Order, created: bool, **kwargs):
-    if created:
+    fields = kwargs.get("update_fields")
+    if created or (fields is not None and "status" not in fields):
         return
+    status = instance.status
+    transaction.on_commit(lambda: broadcast(instance, status), robust=True)
+    transaction.on_commit(
+        lambda: order_status_notification_task.delay(str(instance.id), status),
+        robust=True,
+    )
+
+
+def broadcast(instance: Order, status: str) -> None:
+    """Publish the committed status to the customer."""
     channel_layer = get_channel_layer()
     if channel_layer:
         async_to_sync(channel_layer.group_send)(
@@ -21,8 +33,7 @@ def publish_order_status(sender, instance: Order, created: bool, **kwargs):
                     "type": "order_status_update",
                     "order_id": str(instance.id),
                     "order_number": instance.order_number,
-                    "status": instance.status,
+                    "status": status,
                 },
             },
         )
-    order_status_notification_task.delay(str(instance.id))

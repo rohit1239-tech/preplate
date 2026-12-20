@@ -16,6 +16,13 @@ class OrderStatusHistorySerializer(serializers.ModelSerializer):
 
 
 class OrderSerializer(serializers.ModelSerializer):
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get("request")
+        if not request or request.user.id != instance.customer_id:
+            data.pop("delivery_pin", None)
+        return data
+
     items = OrderItemSerializer(many=True, read_only=True)
 
     class Meta:

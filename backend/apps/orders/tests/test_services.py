@@ -17,15 +17,21 @@ from apps.slots.models import DeliverySlot
 
 class OrderStateMachineTests(TestCase):
     def setUp(self):
-        self.customer = User.objects.create_user(phone="9100000001", role=User.Role.CUSTOMER)
-        self.owner = User.objects.create_user(phone="9100000002", role=User.Role.RESTAURANT_ADMIN)
+        self.customer = User.objects.create_user(
+            phone="9100000001", role=User.Role.CUSTOMER
+        )
+        self.owner = User.objects.create_user(
+            phone="9100000002", role=User.Role.RESTAURANT_ADMIN
+        )
         self.restaurant = Restaurant.objects.create(
             owner=self.owner,
             name="Kitchen",
             phone="9100000003",
             status=Restaurant.Status.APPROVED,
         )
-        self.location = DeliveryLocation.objects.create(restaurant=self.restaurant, name="Gate", address="Main gate")
+        self.location = DeliveryLocation.objects.create(
+            restaurant=self.restaurant, name="Gate", address="Main gate"
+        )
         self.slot = DeliverySlot.objects.create(
             restaurant=self.restaurant,
             name="Lunch",
@@ -51,20 +57,38 @@ class OrderStateMachineTests(TestCase):
             subtotal=Decimal("100.00"),
             total=Decimal("100.00"),
         )
-        Payment.objects.create(order=self.order, method=Payment.Method.COD, amount=self.order.total)
+        Payment.objects.create(
+            order=self.order, method=Payment.Method.COD, amount=self.order.total
+        )
+
+    def test_only_status_changes_publish_notifications(self):
+        self.order.status = Order.Status.REACHED
+        self.order.save(update_fields=["status"])
+        with self.captureOnCommitCallbacks(execute=True) as callbacks:
+            with self.assertRaises(ValidationError):
+                OrderStateMachine.verify_pin(self.order, "0000", self.owner)
+            OrderStateMachine.verify_pin(self.order, "1234", self.owner)
+        self.assertEqual(len(callbacks), 2)
+        self.assertEqual(self.customer.notifications.count(), 1)
 
     def test_valid_status_transition(self):
-        order = OrderStateMachine.transition(self.order, Order.Status.CONFIRMED, self.owner)
+        order = OrderStateMachine.transition(
+            self.order, Order.Status.CONFIRMED, self.owner
+        )
         self.assertEqual(order.status, Order.Status.CONFIRMED)
         self.assertEqual(order.history.first().to_status, Order.Status.CONFIRMED)
 
     def test_invalid_status_transition_is_rejected(self):
         with self.assertRaises(ValidationError):
-            OrderStateMachine.transition(self.order, Order.Status.OUT_FOR_DELIVERY, self.owner)
+            OrderStateMachine.transition(
+                self.order, Order.Status.OUT_FOR_DELIVERY, self.owner
+            )
 
     def test_customer_cannot_update_status(self):
         with self.assertRaises(PermissionDenied):
-            OrderStateMachine.transition(self.order, Order.Status.CONFIRMED, self.customer)
+            OrderStateMachine.transition(
+                self.order, Order.Status.CONFIRMED, self.customer
+            )
 
     def test_pin_verification_delivers_and_marks_cod_paid(self):
         self.order.status = Order.Status.REACHED

@@ -1,11 +1,13 @@
 from .base import *
 
+SECRET_KEY = SECRET_KEY or "development-only-key-never-use-in-production"
 DEBUG = True
+EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 ALLOWED_HOSTS = ["testserver", "localhost", "127.0.0.1"]
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
 DATABASES["default"]["TEST"] = {
-    "NAME": env("TEST_DATABASE_NAME", default=f"test_{DATABASES['default']['NAME']}"),
+    "NAME": env("TEST_DATABASE_NAME", default=":memory:"),
 }
 
 CACHES = {

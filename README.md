@@ -2,7 +2,7 @@
 
 Preplate is a full-stack food ordering and management platform designed to streamline order processing, scheduling, authentication, and real-time order tracking.
 
-Built using **Django, PostgreSQL, Redis, RabbitMQ, Celery, and Next.js**, the application uses a modular monolith architecture with asynchronous task execution and real-time communication.
+Built using **Django, PostgreSQL, Redis, Celery, and Next.js**, the application uses a modular monolith architecture with asynchronous task execution and real-time communication.
 
 ## 🚀 Key Features
 
@@ -12,7 +12,7 @@ Built using **Django, PostgreSQL, Redis, RabbitMQ, Celery, and Next.js**, the ap
 - **PIN-Based Order Verification:** PIN verification to validate order-related operations and eliminate manual screenshot-based payment checks.
 - **Scheduled Orders:** Supports 40+ concurrent scheduled orders per day through reliable queue-based task execution.
 - **Real-Time Order Tracking:** Uses Django Channels and WebSockets to provide instant order status updates.
-- **Asynchronous Task Processing:** Celery and RabbitMQ handle background and scheduled tasks.
+- **Asynchronous Task Processing:** Celery and Redis handle background and scheduled tasks.
 - **Centralized Caching:** Redis supports efficient caching and real-time communication infrastructure.
 
 ## 🛠️ Tech Stack
@@ -23,7 +23,7 @@ Built using **Django, PostgreSQL, Redis, RabbitMQ, Celery, and Next.js**, the ap
 | Backend | Python, Django |
 | Database | PostgreSQL |
 | Caching | Redis |
-| Message Broker | RabbitMQ |
+| Message Broker | Redis |
 | Task Queue | Celery |
 | Real-Time Communication | Django Channels, WebSockets |
 | Authentication | OTP, RBAC |
@@ -61,7 +61,7 @@ Preplate follows a **Modular Monolith Architecture**, keeping related business l
                 └──────┬──────┘
                        │
                 ┌──────▼──────┐
-                │  RabbitMQ   │
+                │  Redis      │
                 │Message Broker│
                 └─────────────┘
 ```
@@ -69,7 +69,7 @@ Preplate follows a **Modular Monolith Architecture**, keeping related business l
 ## ⚙️ Core Technical Implementations
 
 ### 1. Scheduled Order Processing
-- Implemented asynchronous task execution using Celery and RabbitMQ.
+- Implemented asynchronous task execution using Celery and Redis.
 - Supports 40+ concurrent scheduled orders per day.
 - Uses background workers to execute scheduled operations without blocking API requests.
 
@@ -85,7 +85,7 @@ Preplate follows a **Modular Monolith Architecture**, keeping related business l
 
 ### 4. Real-Time Order Tracking
 - Integrated Django Channels and WebSockets.
-- Enables instant order status updates without continuous polling.
+- Streams order status changes to signed-in customers and falls back to polling if disconnected.
 - Reduced manual coordination effort by approximately 2+ hours per day.
 
 ## 📁 Project Structure
@@ -109,96 +109,55 @@ preplate/
 
 ## 💻 Getting Started
 
-Follow these steps to set up the project locally.
+Use Python 3.12+ and Node.js 22+ with npm. Local development uses SQLite, an in-memory channel layer and synchronous tasks.
 
-### Prerequisites
+### Backend
 
-Make sure you have the following installed:
+Run these commands in the backend directory after creating and activating a virtual environment.
 
-- Python 3.10+
-- Node.js and npm
-- PostgreSQL
-- Redis
-- RabbitMQ
-- Git
-
-### 1. Clone the Repository
-
-```bash
-git clone https://github.com/rohit1239-tech/preplate.git
-
-cd preplate
-```
-
-### 2. Backend Setup
-
-```bash
-cd backend
-
-python -m venv venv
-```
-
-Activate the virtual environment.
-
-**Windows:**
-```bash
-venv\Scripts\activate
-```
-
-**Linux / macOS:**
-```bash
-source venv/bin/activate
-```
-
-Install backend dependencies:
-
-```bash
-pip install -r requirements.txt
-```
-
-Apply database migrations:
-
-```bash
+```sh
+python -m pip install -r requirements.txt
 python manage.py migrate
+python manage.py seed_demo
+python -m uvicorn config.asgi:application --reload
 ```
 
-Start the Django development server:
+For local Uvicorn, set `DJANGO_SETTINGS_MODULE=config.settings.local` in your shell before starting the server. PowerShell users can run `$env:DJANGO_SETTINGS_MODULE="config.settings.local"`. On macOS and Linux, run `export DJANGO_SETTINGS_MODULE=config.settings.local`. The management commands default to local settings. The local database is `backend/local.sqlite3`.
 
-```bash
-python manage.py runserver
-```
+Run `seed_demo` only on a local development database. It provisions the demo customer, restaurant manager and platform administrator. The local OTP is `123456`. New sign-ups receive customer access. Administrators must be provisioned separately.
 
-### 3. Frontend Setup
+### Frontend
 
-Open another terminal:
+In a second terminal, run these commands from the frontend directory.
 
-```bash
-cd frontend
-
-npm install
-
+```sh
+npm ci
 npm run dev
 ```
 
-### 4. Background Services
+Open [Preplate](http://localhost:3000). The development client uses the local API at port 8000. To target another server, set `NEXT_PUBLIC_API_BASE_URL` including the `/api/v1` suffix. The WebSocket URL is derived from it unless `NEXT_PUBLIC_WS_BASE_URL` is set. Configure both before building for deployment.
 
-Make sure PostgreSQL, Redis, and RabbitMQ are running and configured.
+### Verification
 
-Start a Celery worker from the backend directory:
+From the backend directory, run `python manage.py test --settings=config.settings.test` and `python manage.py makemigrations --check --dry-run`. From the frontend directory, run `npm run lint` and `npm run build`.
 
-```bash
-celery -A <django_project_module> worker -l info
-```
+### Production configuration
 
-Start the Celery Beat scheduler if scheduled tasks use Celery Beat:
+Use `DJANGO_SETTINGS_MODULE=config.settings.prod` and set the following values through the hosting provider.
 
-```bash
-celery -A <django_project_module> beat -l info
-```
+| Setting | Use |
+| --- | --- |
+| `SECRET_KEY` | Unique secret for production |
+| `ALLOWED_HOSTS` | Comma-separated backend hostnames |
+| `CORS_ALLOWED_ORIGINS` | Comma-separated frontend origins with scheme and no trailing slash |
+| `DATABASE_URL` | PostgreSQL connection URL for persistent data. Without it, Django uses db.sqlite3. |
+| `REDIS_URL` | Shared cache, WebSocket channel layer and Celery broker |
+| `OTP_SMS_URL` | HTTPS gateway accepting a JSON POST with phone and otp fields |
+| `OTP_SMS_TOKEN` | Bearer token for the SMS gateway |
 
+The gateway must return a successful HTTP response only after accepting the SMS. Missing delivery configuration returns HTTP 503. Keep credentials out of Git and frontend variables. Review existing admin accounts before rollout because earlier versions accepted roles from clients.
 
-
-Do not commit actual secrets, credentials, or production environment variables to GitHub.
+Run migrations before starting `uvicorn config.asgi:application` behind an HTTPS proxy with WebSocket forwarding. Run `celery -A config worker -l info` separately for notifications.
 
 ## 📈 Project Impact
 
@@ -206,7 +165,7 @@ Do not commit actual secrets, credentials, or production environment variables t
 - Implemented OTP authentication, RBAC, and PIN-based verification.
 - Built real-time order tracking using Django Channels and WebSockets.
 - Reduced manual order coordination effort by **2+ hours/day**.
-- Implemented asynchronous background processing using Celery and RabbitMQ.
+- Implemented asynchronous background processing using Celery and Redis.
 
 ## 👨‍💻 Author
 

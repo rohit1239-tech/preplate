@@ -21,7 +21,7 @@ environ.Env.read_env(BASE_DIR / ".env")
 # CORE
 # ------------------------------------------------------------------------------
 
-SECRET_KEY = env("SECRET_KEY")
+SECRET_KEY = env("SECRET_KEY", default="")
 
 DEBUG = False
 
@@ -65,11 +65,7 @@ LOCAL_APPS = [
     "apps.analytics",
 ]
 
-INSTALLED_APPS = (
-    DJANGO_APPS
-    + THIRD_PARTY_APPS
-    + LOCAL_APPS
-)
+INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 
 # ------------------------------------------------------------------------------
 # MIDDLEWARE
@@ -187,9 +183,7 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ),
-    "DEFAULT_PERMISSION_CLASSES": (
-        "rest_framework.permissions.IsAuthenticated",
-    ),
+    "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     "DEFAULT_PAGINATION_CLASS": "core.pagination.classes.StandardResultsSetPagination",
     "PAGE_SIZE": 20,
     "EXCEPTION_HANDLER": "core.exceptions.handlers.api_exception_handler",
@@ -216,6 +210,11 @@ CORS_ALLOW_ALL_ORIGINS = False
 # ------------------------------------------------------------------------------
 
 SPECTACULAR_SETTINGS = {
+    "ENUM_NAME_OVERRIDES": {
+        "OrderStatus": "apps.orders.models.Order.Status",
+        "RestaurantStatus": "apps.restaurants.models.Restaurant.Status",
+        "CartStatus": "apps.cart.models.Cart.Status",
+    },
     "TITLE": "Preplate API",
     "DESCRIPTION": "Preplate Backend APIs",
     "VERSION": "1.0.0",
@@ -225,7 +224,9 @@ SPECTACULAR_SETTINGS = {
 # REDIS
 # ------------------------------------------------------------------------------
 
-REDIS_URL = env("REDIS_URL")
+OTP_SMS_URL = env("OTP_SMS_URL", default="")
+OTP_SMS_TOKEN = env("OTP_SMS_TOKEN", default="")
+REDIS_URL = env("REDIS_URL", default="redis://localhost:6379/0")
 
 # ------------------------------------------------------------------------------
 # CHANNELS

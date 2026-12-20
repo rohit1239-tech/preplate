@@ -20,6 +20,7 @@ export const useAuthStore = create<AuthState>()(
       clearSession: () => set({ accessToken: null, refreshToken: null, user: null }),
     }),
     {
+      skipHydration: true,
       name: "preplate-session",
       partialize: (state) => ({
         accessToken: state.accessToken,

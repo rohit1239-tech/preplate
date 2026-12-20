@@ -1,4 +1,4 @@
-import random
+import secrets
 from decimal import Decimal
 
 from django.core.cache import cache
@@ -7,6 +7,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.cart.models import Cart, CartItem
+from apps.delivery_locations.models import DeliveryLocation
 from apps.menus.models import MenuItem
 from apps.orders.models import Order, OrderItem, OrderStatusHistory
 from apps.payments.models import Payment
@@ -18,7 +19,10 @@ class CartValidationService:
         today = timezone.localdate()
         if cart.delivery_date < today:
             raise ValidationError("Delivery date cannot be in the past.")
-        if cart.delivery_date == today and timezone.localtime().time() >= cart.slot.cutoff_time:
+        if (
+            cart.delivery_date == today
+            and timezone.localtime().time() >= cart.slot.cutoff_time
+        ):
             raise ValidationError(f"Ordering is closed for {cart.slot.name} today.")
 
     @classmethod
@@ -34,15 +38,16 @@ class CartValidationService:
         if not cart.items.exists():
             raise ValidationError("Cart has no items.")
         cls.validate_cutoff(cart)
-        unavailable = cart.items.filter(menu_item__is_available=False) | cart.items.filter(menu_item__is_active=False)
+        unavailable = cart.items.filter(
+            menu_item__is_available=False
+        ) | cart.items.filter(menu_item__is_active=False)
         if unavailable.exists():
             raise ValidationError("Some cart items are no longer available.")
 
     @classmethod
     def validate_capacity(cls, cart: Cart) -> None:
         current_orders = (
-            Order.objects.select_for_update()
-            .filter(
+            Order.objects.filter(
                 delivery_location=cart.delivery_location,
                 slot=cart.slot,
                 delivery_date=cart.delivery_date,
@@ -57,10 +62,19 @@ class CartValidationService:
 class CartService:
     @classmethod
     @transaction.atomic
-    def initialize_cart(cls, customer, restaurant, delivery_location, slot, delivery_date) -> Cart:
-        if delivery_location.restaurant_id != restaurant.id or slot.restaurant_id != restaurant.id:
-            raise ValidationError("Location and slot must belong to the selected restaurant.")
-        Cart.objects.filter(customer=customer, status=Cart.Status.ACTIVE).update(status=Cart.Status.ABANDONED)
+    def initialize_cart(
+        cls, customer, restaurant, delivery_location, slot, delivery_date
+    ) -> Cart:
+        if (
+            delivery_location.restaurant_id != restaurant.id
+            or slot.restaurant_id != restaurant.id
+        ):
+            raise ValidationError(
+                "Location and slot must belong to the selected restaurant."
+            )
+        Cart.objects.filter(customer=customer, status=Cart.Status.ACTIVE).update(
+            status=Cart.Status.ABANDONED
+        )
         cart = Cart.objects.create(
             customer=customer,
             restaurant=restaurant,
@@ -74,6 +88,7 @@ class CartService:
     @classmethod
     @transaction.atomic
     def add_item(cls, cart: Cart, menu_item: MenuItem, quantity: int) -> CartItem:
+        cart = Cart.objects.select_for_update().get(pk=cart.pk)
         if cart.status != Cart.Status.ACTIVE:
             raise ValidationError("Cart is not active.")
         if menu_item.restaurant_id != cart.restaurant_id:
@@ -94,6 +109,9 @@ class CartService:
     @transaction.atomic
     def checkout(cls, cart: Cart, payment_method: str, actor) -> Order:
         cart = Cart.objects.select_for_update().get(pk=cart.pk)
+        cart.delivery_location = DeliveryLocation.objects.select_for_update().get(
+            pk=cart.delivery_location_id
+        )
         CartValidationService.validate_cart(cart)
         CartValidationService.validate_capacity(cart)
         cart_items = list(cart.items.select_related("menu_item"))
@@ -108,7 +126,7 @@ class CartService:
             delivery_location=cart.delivery_location,
             slot=cart.slot,
             delivery_date=cart.delivery_date,
-            delivery_pin=f"{random.randint(0, 9999):04d}",
+            delivery_pin=f"{secrets.randbelow(10000):04d}",
             subtotal=subtotal,
             discount_amount=discount_amount,
             delivery_fee=delivery_fee,
@@ -124,7 +142,9 @@ class CartService:
                 line_total=item.line_total,
             )
         Payment.objects.create(order=order, method=payment_method, amount=total)
-        OrderStatusHistory.objects.create(order=order, from_status="", to_status=Order.Status.PLACED, changed_by=actor)
+        OrderStatusHistory.objects.create(
+            order=order, from_status="", to_status=Order.Status.PLACED, changed_by=actor
+        )
         cart.status = Cart.Status.CHECKED_OUT
         cart.save(update_fields=["status", "updated_at"])
         return order
@@ -149,7 +169,9 @@ class CartService:
             try:
                 sequence = int(latest.rsplit("-", 1)[1]) + 1
             except (IndexError, ValueError):
-                sequence = Order.objects.filter(order_number__startswith=prefix).count() + 1
+                sequence = (
+                    Order.objects.filter(order_number__startswith=prefix).count() + 1
+                )
 
         cache.set(f"orders:sequence:{today}", sequence, 60 * 60 * 48)
         return f"{prefix}{sequence:06d}"

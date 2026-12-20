@@ -1,6 +1,18 @@
 from .base import *
 
 DEBUG = False
+SECRET_KEY = env("SECRET_KEY")
+REDIS_URL = env("REDIS_URL")
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": REDIS_URL,
+    }
+}
+if env("DATABASE_URL", default=""):
+    DATABASES["default"] = env.db("DATABASE_URL")
+CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=[])
+
 
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS")
 

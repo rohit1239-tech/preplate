@@ -15,3 +15,8 @@ export async function updateRestaurant(id: string, payload: Partial<Pick<Restaur
   const { data } = await apiClient.patch<Restaurant>(`/restaurants/${id}/`, payload);
   return data;
 }
+
+export async function reviewRestaurant(id: string, decision: "approve" | "reject") {
+  const { data } = await apiClient.post<Restaurant>(`/restaurants/${id}/${decision}/`);
+  return data;
+}

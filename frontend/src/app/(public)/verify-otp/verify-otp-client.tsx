@@ -1,5 +1,7 @@
 "use client";
 
+import { demoMode } from "@/lib/config";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation } from "@tanstack/react-query";
@@ -19,13 +21,13 @@ const roleRedirects: Record<UserRole, string> = {
 
 export function VerifyOtpClient({ phone, role }: { phone: string; role: UserRole }) {
   const router = useRouter();
-  const [otp, setOtp] = useState("123456");
+  const [otp, setOtp] = useState(demoMode ? "123456" : "");
   const setSession = useAuthStore((state) => state.setSession);
   const mutation = useMutation({
     mutationFn: () => verifyOtp({ phone, otp, role }),
     onSuccess: (session) => {
       setSession(session);
-      router.push(roleRedirects[session.user.role]);
+      router.replace(roleRedirects[session.user.role]);
     },
   });
 
@@ -34,10 +36,10 @@ export function VerifyOtpClient({ phone, role }: { phone: string; role: UserRole
       <section className="w-full max-w-md rounded-xl border border-border bg-surface p-6 shadow-[var(--shadow-md)]">
         <div className="mb-5 flex size-12 items-center justify-center rounded-xl bg-success-surface text-success"><ShieldCheck className="size-6" /></div>
         <h1 className="text-3xl font-semibold">Verify OTP</h1>
-        <p className="mt-2 text-text-secondary">Sent to {phone}. Use 123456 in local dev.</p>
-        <p className="mt-1 text-sm text-text-muted">Role: {role.replaceAll("_", " ").toLowerCase()}</p>
+        <p className="mt-2 text-text-secondary">Sent to {phone}.</p>
+
         <div className="mt-6 space-y-4">
-          <Input value={otp} onChange={(event) => setOtp(event.target.value)} inputMode="numeric" maxLength={6} />
+          <Input aria-label="Verification code" autoComplete="one-time-code" value={otp} onChange={(event) => setOtp(event.target.value)} inputMode="numeric" maxLength={6} />
           <Button className="w-full" isLoading={mutation.isPending} onClick={() => mutation.mutate()}>Verify and continue</Button>
           {mutation.error ? <p className="text-sm text-error">{mutation.error.message}</p> : null}
         </div>

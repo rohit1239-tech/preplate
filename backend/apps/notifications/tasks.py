@@ -5,12 +5,13 @@ from apps.orders.models import Order
 
 
 @shared_task
-def order_status_notification_task(order_id: str) -> None:
+def order_status_notification_task(order_id: str, status: str | None = None) -> None:
     order = Order.objects.select_related("customer").get(id=order_id)
+    status = status or order.status
     Notification.objects.create(
         user=order.customer,
-        title=f"Order {order.status.replace('_', ' ').title()}",
-        message=f"Your order {order.order_number} is now {order.status}.",
+        title=f"Order {status.replace('_', ' ').title()}",
+        message=f"Your order {order.order_number} is now {status}.",
         type="ORDER_STATUS",
     )
 
