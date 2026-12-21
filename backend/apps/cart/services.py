@@ -1,7 +1,9 @@
 import secrets
+from datetime import timedelta
 from decimal import Decimal
 
 from django.core.cache import cache
+from django.db.models import Q
 from django.db import connection, transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
@@ -53,6 +55,11 @@ class CartValidationService:
                 delivery_date=cart.delivery_date,
             )
             .exclude(status=Order.Status.CANCELLED)
+            .filter(
+                Q(payment__method=Payment.Method.COD)
+                | Q(payment_status=Order.PaymentStatus.SUCCESS)
+                | Q(created_at__gt=timezone.now() - timedelta(minutes=10))
+            )
             .count()
         )
         if current_orders >= cart.delivery_location.capacity_per_slot:
@@ -112,6 +119,20 @@ class CartService:
         cart.delivery_location = DeliveryLocation.objects.select_for_update().get(
             pk=cart.delivery_location_id
         )
+        if cart.restaurant.prepaid_only and payment_method != Payment.Method.ONLINE:
+            raise ValidationError(
+                "This kitchen requires online payment before cooking."
+            )
+        if payment_method != Payment.Method.COD:
+            if not cart.restaurant.prepaid_only:
+                raise ValidationError(
+                    "Online payments are not enabled for this restaurant."
+                )
+            if actor.role != "CUSTOMER" or actor.pk != cart.customer_id:
+                raise ValidationError("Sign in as the customer to place this preorder.")
+            from apps.payments.services import ensure_gateway
+
+            ensure_gateway()
         CartValidationService.validate_cart(cart)
         CartValidationService.validate_capacity(cart)
         cart_items = list(cart.items.select_related("menu_item"))

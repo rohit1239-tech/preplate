@@ -1,29 +1,20 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Clock, MapPin, Star } from "lucide-react";
-
-import { Button } from "@/components/ui/button";
-import { pickImage, restaurantImages } from "@/lib/demo-assets";
+import { ArrowUpRight, MapPin } from "lucide-react";
 import type { Restaurant } from "@/types";
+import { restaurantPhoto } from "@/lib/demo-assets";
 
-export function RestaurantCard({ restaurant }: { restaurant: Restaurant }) {
+export function RestaurantCard({ restaurant, locations }: { restaurant: Restaurant; locations?: string[] }) {
   return (
-    <Link href={`/restaurants/${restaurant.id}`} className="group block overflow-hidden rounded-xl border border-border bg-surface shadow-[var(--shadow-sm)] transition hover:-translate-y-0.5 hover:shadow-[var(--shadow-md)]">
-      <div className="relative h-44 overflow-hidden">
-        <Image src={pickImage(restaurantImages, restaurant.id)} alt="" fill className="object-cover transition duration-500 group-hover:scale-105" sizes="(max-width: 768px) 100vw, 33vw" />
-        <div className="absolute left-3 top-3 rounded-md bg-surface px-2 py-1 text-xs font-semibold text-text-primary">Ordering open</div>
+    <Link href={`/restaurants/${restaurant.id}`} className="kitchen group">
+      <div className="relative aspect-[2.4] overflow-hidden bg-surface-subtle">
+        <Image src={restaurantPhoto(restaurant.name)} alt="" fill className="object-cover transition-transform duration-500 group-hover:scale-105" sizes="(max-width: 640px) 100vw, 560px"/>
+        {restaurant.prepaid_only && <span className="absolute bottom-3 left-4 rounded-full bg-primary px-3 py-1 text-sm font-semibold text-white">Prepaid pickup</span>}
       </div>
-      <div className="space-y-3 p-4">
-        <div>
-          <h3 className="text-lg font-semibold text-text-primary">{restaurant.name}</h3>
-          <p className="mt-1 line-clamp-2 text-sm leading-6 text-text-secondary">{restaurant.description}</p>
-        </div>
-        <div className="flex flex-wrap gap-3 text-xs font-medium text-text-secondary">
-          <span className="inline-flex items-center gap-1"><Star className="size-3.5 fill-warning text-warning" /> 4.7</span>
-          <span className="inline-flex items-center gap-1"><Clock className="size-3.5" /> Scheduled slots</span>
-          <span className="inline-flex items-center gap-1"><MapPin className="size-3.5" /> Fixed pickup</span>
-        </div>
-        <Button className="w-full" variant="secondary">View menu</Button>
+      <div className="p-5 sm:p-6">
+        <div className="flex items-center justify-between gap-2"><h3>{restaurant.name}</h3><ArrowUpRight size={22}/></div>
+        <p className="mt-1 text-sm text-text-secondary">{restaurant.description}</p>
+        {!!locations?.length && <p className="mt-4 flex items-center gap-2 text-sm font-medium text-primary"><MapPin size={16}/>{locations.join(" · ")}</p>}
       </div>
     </Link>
   );

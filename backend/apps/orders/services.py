@@ -22,6 +22,14 @@ class OrderStateMachine:
         cls, order: Order, target_status: str, actor, note: str = ""
     ) -> Order:
         order = cls._lock_managed_order(order, actor)
+        if order.payment.method != Payment.Method.COD:
+            if target_status == Order.Status.CONFIRMED:
+                raise ValidationError("Only a verified payment can confirm this order.")
+            if (
+                target_status != Order.Status.CANCELLED
+                and order.payment_status != Order.PaymentStatus.SUCCESS
+            ):
+                raise ValidationError("Awaiting verified payment.")
         if target_status == Order.Status.DELIVERED:
             raise ValidationError("Use PIN verification to deliver an order.")
         cls._validate(order.status, target_status)
@@ -32,6 +40,11 @@ class OrderStateMachine:
         """Commit failed attempts while keeping successful COD settlement atomic."""
         with transaction.atomic():
             order = cls._lock_managed_order(order, actor)
+            if (
+                order.payment.method != Payment.Method.COD
+                and order.payment_status != Order.PaymentStatus.SUCCESS
+            ):
+                raise ValidationError("Awaiting verified payment.")
             if order.status != Order.Status.REACHED:
                 raise ValidationError(
                     "PIN can only be verified after the order reaches the delivery point."
@@ -55,6 +68,19 @@ class OrderStateMachine:
                     order.save(update_fields=["payment_status", "updated_at"])
                 return order
         raise ValidationError("Invalid delivery PIN.")
+
+    @classmethod
+    def record_capture(cls, order: Order, accepted: bool) -> Order:
+        """Record a verified capture under the payment service's order lock."""
+        if order.status == Order.Status.CANCELLED:
+            return order
+        target = Order.Status.CONFIRMED if accepted else Order.Status.CANCELLED
+        return cls._save_transition(
+            order,
+            target,
+            order.customer,
+            "Payment verified" if accepted else "Late payment. Refund required.",
+        )
 
     @staticmethod
     def _lock_managed_order(order: Order, actor) -> Order:

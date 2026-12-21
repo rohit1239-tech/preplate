@@ -31,7 +31,11 @@ class PlatformAnalyticsView(APIView):
                     status=Restaurant.Status.APPROVED
                 ).count(),
                 "orders_today": today_orders.count(),
-                "revenue_today": today_orders.aggregate(total=Sum("total"))["total"]
+                "revenue_today": today_orders.filter(
+                    payment_status=Order.PaymentStatus.SUCCESS
+                )
+                .exclude(status=Order.Status.CANCELLED)
+                .aggregate(total=Sum("total"))["total"]
                 or 0,
                 "orders_by_status": list(
                     today_orders.values("status").annotate(count=Count("id"))
@@ -54,7 +58,11 @@ class RestaurantAnalyticsView(APIView):
         return Response(
             {
                 "orders_today": today_orders.count(),
-                "revenue_today": today_orders.aggregate(total=Sum("total"))["total"]
+                "revenue_today": today_orders.filter(
+                    payment_status=Order.PaymentStatus.SUCCESS
+                )
+                .exclude(status=Order.Status.CANCELLED)
+                .aggregate(total=Sum("total"))["total"]
                 or 0,
                 "orders_by_status": list(
                     today_orders.values("status").annotate(count=Count("id"))

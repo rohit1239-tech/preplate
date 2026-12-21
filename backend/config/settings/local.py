@@ -2,6 +2,7 @@ from .base import *
 
 SECRET_KEY = SECRET_KEY or "development-only-key-never-use-in-production"
 DEBUG = True
+DEMO_PAYMENTS = not RAZORPAY_KEY_ID
 DATABASES["default"]["NAME"] = BASE_DIR / "local.sqlite3"
 
 ALLOWED_HOSTS = [

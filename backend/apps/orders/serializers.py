@@ -19,9 +19,33 @@ class OrderSerializer(serializers.ModelSerializer):
     def to_representation(self, instance):
         data = super().to_representation(instance)
         request = self.context.get("request")
-        if not request or request.user.id != instance.customer_id:
+        if (
+            not request
+            or request.user.id != instance.customer_id
+            or instance.status == Order.Status.CANCELLED
+            or (
+                data.get("payment_method") != "COD"
+                and instance.payment_status != Order.PaymentStatus.SUCCESS
+            )
+        ):
             data.pop("delivery_pin", None)
         return data
+
+    payment_method = serializers.CharField(source="payment.method", read_only=True)
+    restaurant_name = serializers.CharField(source="restaurant.name", read_only=True)
+    pickup = serializers.CharField(source="delivery_location.name", read_only=True)
+    meal = serializers.CharField(source="slot.name", read_only=True)
+    cutoff = serializers.TimeField(source="slot.cutoff_time", read_only=True)
+    pickup_start = serializers.TimeField(
+        source="slot.delivery_start_time", read_only=True
+    )
+    pickup_end = serializers.TimeField(source="slot.delivery_end_time", read_only=True)
+    pay_until = serializers.SerializerMethodField()
+
+    def get_pay_until(self, instance: Order) -> str:
+        from apps.payments.services import deadline
+
+        return deadline(instance).isoformat()
 
     items = OrderItemSerializer(many=True, read_only=True)
 
@@ -43,6 +67,14 @@ class OrderSerializer(serializers.ModelSerializer):
             "delivery_fee",
             "total",
             "payment_status",
+            "payment_method",
+            "restaurant_name",
+            "pickup",
+            "meal",
+            "cutoff",
+            "pickup_start",
+            "pickup_end",
+            "pay_until",
             "items",
             "created_at",
             "updated_at",

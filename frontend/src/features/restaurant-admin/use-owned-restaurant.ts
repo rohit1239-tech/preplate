@@ -14,7 +14,7 @@ export function useOwnedRestaurant() {
 
   return {
     ...query,
-    restaurant: query.data?.results[0] ?? null,
+    restaurant: query.data?.results.find((restaurant) => restaurant.prepaid_only) ?? query.data?.results[0] ?? null,
     isRestaurantAdmin: user?.role === "RESTAURANT_ADMIN",
   };
 }

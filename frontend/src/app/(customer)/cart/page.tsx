@@ -1,25 +1,59 @@
 "use client";
 
 import Link from "next/link";
-import { Minus, Plus, ShoppingBag } from "lucide-react";
-
+import { ArrowRight, Minus, Plus, ShoppingBag } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { getCartTotal, useLocalCartStore, useOrderContextStore } from "@/store";
+import { PickupSummary, usePickupReady } from "@/features/cart/pickup-summary";
+import { getCartTotal, useLocalCartStore } from "@/store";
 import { formatMoney } from "@/lib/utils";
 
 export default function CartPage() {
   const { restaurant, items, addItem, decrementItem, clear } = useLocalCartStore();
-  const { restaurantId, deliveryLocationId, slotId, deliveryDate } = useOrderContextStore();
-  const ready = restaurantId === restaurant?.id && deliveryLocationId && slotId && deliveryDate;
-  const total = getCartTotal(items);
+  const ready = usePickupReady();
+
+  if (!restaurant || !items.length) return (
+    <main className="wrap py-24 text-center">
+      <ShoppingBag className="mx-auto mb-5 size-14 rounded-2xl bg-secondary p-3 text-primary"/>
+      <h1 className="text-3xl font-bold">Your cart is empty</h1>
+      <p className="my-5 text-text-secondary">Explore the menus and add something you like.</p>
+      <Button asChild><Link href="/restaurants">Browse restaurants <ArrowRight size={16}/></Link></Button>
+    </main>
+  );
 
   return (
-    <main className="min-h-screen bg-background px-4 py-6">
-      <div className="mx-auto max-w-3xl">
-        <h1 className="text-3xl font-semibold">Your cart</h1>
-        <p className="mt-2 text-text-secondary">{restaurant?.name ?? "Add meals from a restaurant"}</p>
-        {items.length ? <div className="mt-6 space-y-3">{items.map((item) => <div key={item.menuItem.id} className="flex items-center justify-between rounded-xl border border-border bg-surface p-4"><div><p className="font-semibold">{item.menuItem.name}</p><p className="text-sm text-text-secondary">{formatMoney(item.menuItem.price)} each</p></div><div className="flex items-center gap-3"><button onClick={() => decrementItem(item.menuItem.id)} className="grid size-9 place-items-center rounded-md bg-surface-subtle"><Minus className="size-4" /></button><span className="w-6 text-center font-semibold">{item.quantity}</span><button onClick={() => restaurant && addItem(restaurant, item.menuItem)} className="grid size-9 place-items-center rounded-md bg-primary text-white"><Plus className="size-4" /></button></div></div>)}</div> : <div className="mt-8 rounded-xl border border-dashed border-border bg-surface p-10 text-center"><ShoppingBag className="mx-auto size-10 text-text-muted" /><p className="mt-3 font-semibold">Cart is empty</p><Button asChild className="mt-5"><Link href="/restaurants">Browse restaurants</Link></Button></div>}
-        {items.length ? <div className="mt-6 rounded-xl border border-border bg-surface p-4"><div className="flex justify-between text-lg font-semibold"><span>Total</span><span>{formatMoney(total)}</span></div><p className="mt-2 text-sm text-text-secondary">Payment method: Cash on Delivery</p><div className="mt-5 grid gap-3 sm:grid-cols-2"><Button variant="outline" onClick={clear}>Clear cart</Button><Button asChild><Link href={ready ? "/checkout" : "/locations?from=cart"}>{ready ? "Checkout" : "Choose pickup"}</Link></Button></div></div> : null}
+    <main className="wrap py-10">
+      <h1 className="mb-7 text-4xl font-bold">Your cart</h1>
+      <div className="grid items-start gap-6 lg:grid-cols-[1fr_375px]">
+        <section className="panel">
+          <div className="flex items-center justify-between gap-3">
+            <h2>{restaurant.name}</h2>
+            <button onClick={clear} className="shrink-0 text-sm text-error">Clear cart</button>
+          </div>
+          <ul className="my-4 divide-y divide-border border-y border-border">
+            {items.map(({menuItem, quantity}) => (
+              <li key={menuItem.id} className="flex flex-wrap items-center gap-4 py-5">
+                <div className="min-w-32 flex-1">
+                  <p className="font-semibold">{menuItem.name}</p>
+                  <p className="text-sm text-text-secondary">{formatMoney(menuItem.price)} each</p>
+                </div>
+                <div className="flex items-center rounded-full border border-border bg-background text-primary">
+                  <button className="p-3" aria-label={`Remove one ${menuItem.name}`} onClick={() => decrementItem(menuItem.id)}><Minus size={16}/></button>
+                  <span className="min-w-5 text-center font-semibold">{quantity}</span>
+                  <button className="p-3" aria-label={`Add one ${menuItem.name}`} onClick={() => addItem(restaurant, menuItem)}><Plus size={16}/></button>
+                </div>
+                <strong className="min-w-16 text-right">{formatMoney(Number(menuItem.price) * quantity)}</strong>
+              </li>
+            ))}
+          </ul>
+          <Link href={`/restaurants/${restaurant.id}`} className="inline-flex items-center gap-2 font-semibold text-primary"><Plus size={16}/>Add more items</Link>
+        </section>
+        <aside className="panel space-y-5">
+          <h2>Order summary</h2>
+          <PickupSummary />
+          <div className="flex justify-between text-lg font-semibold"><span>Total</span><span>{formatMoney(getCartTotal(items))}</span></div>
+          <p className="text-sm text-text-secondary">{restaurant.prepaid_only ? "Online payment confirms your preorder." : "Pay in cash at pickup."}</p>
+          <Button asChild className="w-full"><Link href={ready ? "/checkout" : "/locations?from=cart"}>{ready ? "Checkout" : "Choose pickup"}<ArrowRight size={17}/></Link></Button>
+        </aside>
       </div>
     </main>
   );

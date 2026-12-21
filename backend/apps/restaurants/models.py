@@ -12,11 +12,16 @@ class Restaurant(models.Model):
         SUSPENDED = "SUSPENDED", "Suspended"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="restaurants")
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="restaurants"
+    )
     name = models.CharField(max_length=120)
     description = models.TextField(blank=True)
     phone = models.CharField(max_length=15)
-    status = models.CharField(max_length=24, choices=Status.choices, default=Status.PENDING)
+    status = models.CharField(
+        max_length=24, choices=Status.choices, default=Status.PENDING
+    )
+    prepaid_only = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

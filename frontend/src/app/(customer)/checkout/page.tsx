@@ -1,5 +1,6 @@
 "use client";
 
+import { PickupSummary, usePickupReady } from "@/features/cart/pickup-summary";
 import { demoMode } from "@/lib/config";
 
 import { useState } from "react";
@@ -21,7 +22,8 @@ export default function CheckoutPage() {
   const [message, setMessage] = useState("");
   const { user, setSession } = useAuthStore();
   const { restaurant, items, clear } = useLocalCartStore();
-  const { restaurantId, deliveryLocationId, deliveryDate, slotId } = useOrderContextStore();
+  const ready = usePickupReady();
+  const { deliveryLocationId, deliveryDate, slotId } = useOrderContextStore();
   const total = getCartTotal(items);
 
   const sendOtpMutation = useMutation({ mutationFn: () => sendOtp({ phone }), onSuccess: () => setMessage("OTP sent.") });
@@ -31,25 +33,62 @@ export default function CheckoutPage() {
       if (!restaurant || !deliveryLocationId || !slotId) throw new Error("Choose location, slot, and restaurant first.");
       const cart = await initializeCart({ restaurant_id: restaurant.id, delivery_location_id: deliveryLocationId, slot_id: slotId, delivery_date: deliveryDate });
       for (const item of items) await addCartItem(cart.id, { menu_item_id: item.menuItem.id, quantity: item.quantity });
-      return checkoutCart(cart.id, { payment_method: "COD" });
+      return checkoutCart(cart.id, { payment_method: restaurant.prepaid_only ? "ONLINE" : "COD" });
     },
-    onSuccess: (order) => { clear(); void queryClient.invalidateQueries({ queryKey: ["orders"] }); router.replace(`/orders/success?order=${order.id}`); },
+    onSuccess: (order) => { clear(); void queryClient.invalidateQueries({ queryKey: ["orders"] }); router.replace(order.payment_method === "COD" ? "/orders/success" : `/orders#${order.id}`); },
   });
 
-  if (restaurantId !== restaurant?.id || !items.length || !slotId || !deliveryLocationId) {
+  if (!ready || !items.length) {
     return <main className="p-8"><Button onClick={() => router.replace("/cart")}>Review cart and pickup</Button></main>;
   }
 
   return (
-    <main className="min-h-screen bg-background px-4 py-6">
-      <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-[1fr_380px]">
-        <section className="rounded-xl border border-border bg-surface p-5">
-          <h1 className="text-3xl font-semibold">Checkout</h1>
-          <p className="mt-2 text-text-secondary">Login only when you are ready to place the order.</p>
-          {(sendOtpMutation.error || verifyOtpMutation.error) && <p role="alert" className="text-error">{sendOtpMutation.error?.message || verifyOtpMutation.error?.message}</p>}
-          {!user ? <div className="mt-6 grid gap-4"><label className="space-y-2"><span className="text-sm font-medium">Phone number</span><Input value={phone} onChange={(event) => setPhone(event.target.value)} inputMode="tel" /></label><Button onClick={() => sendOtpMutation.mutate()} isLoading={sendOtpMutation.isPending}><Phone className="size-4" /> Send OTP</Button><label className="space-y-2"><span className="text-sm font-medium">OTP</span><Input value={otp} onChange={(event) => setOtp(event.target.value)} inputMode="numeric" /></label><Button onClick={() => verifyOtpMutation.mutate()} isLoading={verifyOtpMutation.isPending}><Lock className="size-4" /> Verify and continue</Button>{message ? <p className="text-sm text-success">{message}</p> : null}</div> : <div className="mt-6 rounded-lg bg-success-surface p-4 text-success">Logged in as {user.phone}</div>}
+    <main className="wrap py-10">
+      <h1 className="mb-7 text-4xl font-bold">Checkout</h1>
+      <div className="grid items-start gap-6 lg:grid-cols-[1fr_380px]">
+        <section className="panel space-y-6">
+          <PickupSummary />
+          <h2>Contact details</h2>
+          {!user ? (
+            <div className="grid max-w-md gap-4">
+              <label className="space-y-2">
+                <span className="text-sm font-medium">Phone number</span>
+                <Input value={phone} autoComplete="tel" onChange={(event) => {
+                  setPhone(event.target.value);
+                  setMessage("");
+                  sendOtpMutation.reset();
+                  verifyOtpMutation.reset();
+                }} disabled={sendOtpMutation.isPending || verifyOtpMutation.isPending} inputMode="tel"/>
+              </label>
+              <Button variant={message ? "outline" : "primary"} disabled={!phone || verifyOtpMutation.isPending} onClick={() => sendOtpMutation.mutate()} isLoading={sendOtpMutation.isPending}>
+                <Phone size={16}/>{message ? "Resend code" : "Send verification code"}
+              </Button>
+              {message && <>
+                <label className="space-y-2">
+                  <span className="text-sm font-medium">Enter the six-digit code sent to {phone}</span>
+                  <Input value={otp} autoComplete="one-time-code" onChange={(event) => setOtp(event.target.value.replace(/[^0-9]/g, ""))} inputMode="numeric" maxLength={6}/>
+                </label>
+                <Button disabled={otp.length !== 6 || sendOtpMutation.isPending} onClick={() => verifyOtpMutation.mutate()} isLoading={verifyOtpMutation.isPending}>
+                  <Lock size={16}/>Verify and continue
+                </Button>
+              </>}
+              {(sendOtpMutation.error || verifyOtpMutation.error) && <p role="alert" className="text-error">{sendOtpMutation.error?.message || verifyOtpMutation.error?.message}</p>}
+            </div>
+          ) : <p className="flex items-center gap-2"><Phone size={17}/>{user.phone}</p>}
         </section>
-        <aside className="rounded-xl border border-border bg-surface p-5 lg:sticky lg:top-4 lg:h-fit"><h2 className="text-lg font-semibold">Order summary</h2><div className="mt-4 space-y-3">{items.map((item) => <div key={item.menuItem.id} className="flex justify-between text-sm"><span>{item.quantity} x {item.menuItem.name}</span><span>{formatMoney(Number(item.menuItem.price) * item.quantity)}</span></div>)}</div><div className="mt-5 border-t border-border pt-4"><div className="flex justify-between font-semibold"><span>Total</span><span>{formatMoney(total)}</span></div><p className="mt-2 text-sm text-text-secondary">Cash on Delivery</p></div><Button className="mt-5 w-full" disabled={!user || !items.length} isLoading={placeOrderMutation.isPending} onClick={() => placeOrderMutation.mutate()}>Place COD order</Button>{placeOrderMutation.error ? <p className="mt-3 text-sm text-error">{String(placeOrderMutation.error.message)}</p> : null}</aside>
+        <aside className="panel space-y-5">
+          <h2>{restaurant?.name}</h2>
+          {items.map(({ menuItem, quantity }) => (
+            <div key={menuItem.id} className="flex justify-between gap-4 text-sm">
+              <span>{quantity} × {menuItem.name}</span><span>{formatMoney(Number(menuItem.price) * quantity)}</span>
+            </div>
+          ))}
+          <div className="flex justify-between border-t border-border pt-5 text-lg font-semibold"><span>Total</span><span>{formatMoney(total)}</span></div>
+          <p className="text-sm text-text-secondary">{restaurant?.prepaid_only ? "Pay online to confirm your meal. Your slot is held for up to 10 minutes or until cutoff, whichever comes first." : "Pay in cash at pickup. Show your PIN to collect your meal."}</p>
+          <Button className="w-full" disabled={!user} isLoading={placeOrderMutation.isPending} onClick={() => placeOrderMutation.mutate()}>{restaurant?.prepaid_only ? "Continue to payment" : "Place order"} · {formatMoney(total)}</Button>
+          {placeOrderMutation.error && <p role="alert" className="text-error">{placeOrderMutation.error.message}</p>}
+          <button className="block w-full text-center text-sm font-semibold text-primary" onClick={() => router.push("/cart")}>Edit cart</button>
+        </aside>
       </div>
     </main>
   );

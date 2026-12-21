@@ -1,6 +1,9 @@
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers, decorators, permissions, response, viewsets
 
+from apps.payments.services import start_payment
+from apps.orders.kitchen import kitchen_board
+from core.permissions.classes import IsRestaurantAdmin
 from apps.orders.models import Order
 from apps.orders.serializers import (
     OrderSerializer,
@@ -8,6 +11,14 @@ from apps.orders.serializers import (
     VerifyPINSerializer,
 )
 from apps.orders.services import OrderStateMachine
+
+
+class ServiceDay(serializers.Serializer):
+    date = serializers.DateField()
+
+
+class PaymentRequest(serializers.Serializer):
+    simulate = serializers.BooleanField(default=False)
 
 
 class OrderViewSet(viewsets.ReadOnlyModelViewSet):
@@ -18,7 +29,7 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
         if getattr(self, "swagger_fake_view", False):
             return Order.objects.none()
         qs = Order.objects.select_related(
-            "customer", "restaurant", "delivery_location", "slot"
+            "customer", "payment", "restaurant", "delivery_location", "slot"
         ).prefetch_related("items")
         user = self.request.user
         if user.role == "PLATFORM_ADMIN":
@@ -26,6 +37,32 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
         if user.role == "RESTAURANT_ADMIN":
             return qs.filter(restaurant__owner=user)
         return qs.filter(customer=user)
+
+    @extend_schema(
+        parameters=[ServiceDay],
+        responses={200: {"type": "array", "items": {"type": "object"}}},
+    )
+    @decorators.action(
+        detail=False,
+        methods=["get"],
+        permission_classes=[IsRestaurantAdmin],
+        pagination_class=None,
+    )
+    def kitchen(self, request):
+        params = ServiceDay(data=request.query_params)
+        params.is_valid(raise_exception=True)
+        return response.Response(
+            kitchen_board(request.user, params.validated_data["date"])
+        )
+
+    @extend_schema(request=PaymentRequest, responses=dict)
+    @decorators.action(detail=True, methods=["post"])
+    def payment(self, request, pk=None):
+        data = PaymentRequest(data=request.data)
+        data.is_valid(raise_exception=True)
+        return response.Response(
+            start_payment(self.get_object(), request.user, **data.validated_data)
+        )
 
     @extend_schema(request=OrderStatusUpdateSerializer, responses=OrderSerializer)
     @decorators.action(detail=True, methods=["patch"], url_path="status")

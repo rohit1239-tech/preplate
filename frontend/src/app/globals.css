@@ -2,27 +2,27 @@
 
 :root {
   color-scheme: light;
-  --background: #faf9f6;
-  --foreground: #161512;
+  --background: #fcfbf6;
+  --foreground: #182d25;
   --surface: #ffffff;
   --surface-subtle: #f3f1ec;
   --surface-raised: #ffffff;
-  --border: #e4dfd6;
+  --border: #e2e6dc;
   --border-strong: #cfc7ba;
-  --text-primary: #161512;
-  --text-secondary: #5f5a52;
-  --text-muted: #8b8378;
-  --primary: #111111;
-  --primary-hover: #2a2926;
-  --secondary: #ebe7df;
-  --secondary-hover: #ded8cc;
+  --text-primary: #182d25;
+  --text-secondary: #55655d;
+  --text-muted: #647168;
+  --primary: #12543d;
+  --primary-hover: #0a3d2b;
+  --secondary: #e3eee5;
+  --secondary-hover: #cfe4d5;
   --success: #137a4b;
   --success-surface: #e6f5ed;
   --warning: #a15c05;
   --warning-surface: #fff3d8;
   --error: #b42318;
   --error-surface: #fee4df;
-  --focus-ring: #6f8cff;
+  --focus-ring: #e5893e;
   --radius-sm: 4px;
   --radius-md: 8px;
   --radius-lg: 12px;
@@ -66,6 +66,6 @@ body {
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
   text-rendering: optimizeLegibility;
 }
-button, input, textarea, select { font: inherit; }
+button, input, textarea, select { font-family: inherit; }
 ::selection { background: var(--primary); color: var(--surface); }
 :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }

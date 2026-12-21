@@ -224,6 +224,11 @@ SPECTACULAR_SETTINGS = {
 # REDIS
 # ------------------------------------------------------------------------------
 
+RAZORPAY_KEY_ID = env("RAZORPAY_KEY_ID", default="")
+RAZORPAY_KEY_SECRET = env("RAZORPAY_KEY_SECRET", default="")
+RAZORPAY_WEBHOOK_SECRET = env("RAZORPAY_WEBHOOK_SECRET", default="")
+DEMO_PAYMENTS = False
+
 OTP_SMS_URL = env("OTP_SMS_URL", default="")
 OTP_SMS_TOKEN = env("OTP_SMS_TOKEN", default="")
 REDIS_URL = env("REDIS_URL", default="redis://localhost:6379/0")

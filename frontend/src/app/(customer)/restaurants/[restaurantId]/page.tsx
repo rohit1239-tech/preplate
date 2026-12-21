@@ -4,11 +4,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Clock, ShoppingBag, Star } from "lucide-react";
+import { ArrowLeft, Clock, ShoppingBag } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { MenuItemCard } from "@/features/menu/menu-item-card";
-import { pickImage, restaurantImages } from "@/lib/demo-assets";
+import { restaurantPhoto } from "@/lib/demo-assets";
 import { listMenuItems, getRestaurant } from "@/services/api";
 import { queryKeys } from "@/services/query-keys";
 import { getCartTotal, useLocalCartStore } from "@/store";
@@ -27,16 +27,17 @@ export default function RestaurantMenuPage() {
   if (!restaurant.data) return <main className="min-h-screen bg-background p-4">Loading restaurant...</main>;
 
   return (
-    <main className="min-h-screen bg-background pb-28">
-      <section className="relative h-72 overflow-hidden text-white">
-        <Image src={pickImage(restaurantImages, restaurantId)} alt="" fill priority className="object-cover" sizes="100vw" />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/20" />
+    <main className="wrap min-h-screen bg-background pt-6 pb-28">
+      <section className="relative h-72 overflow-hidden rounded-3xl text-white">
+        <Image src={restaurantPhoto(restaurant.data.name)} alt="" fill priority className="object-cover" sizes="100vw" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-black/20" />
         <div className="relative mx-auto flex h-full max-w-6xl flex-col justify-between px-4 py-5">
           <Link href="/restaurants" className="inline-flex w-fit items-center gap-2 rounded-md bg-black/30 px-3 py-2 text-sm font-medium backdrop-blur"><ArrowLeft className="size-4" /> Restaurants</Link>
-          <div><h1 className="text-4xl font-semibold">{restaurant.data.name}</h1><p className="mt-2 max-w-xl text-white/80">{restaurant.data.description}</p><div className="mt-4 flex gap-3 text-sm"><span className="inline-flex items-center gap-1"><Star className="size-4 fill-warning text-warning" /> 4.7</span><span className="inline-flex items-center gap-1"><Clock className="size-4" /> Slot based</span></div></div>
+          <div><h1 className="text-4xl font-semibold">{restaurant.data.name}</h1><p className="mt-2 max-w-xl text-white/80">{restaurant.data.description}</p><div className="mt-4 flex gap-3 text-sm"><span className="inline-flex items-center gap-1"><Clock className="size-4" /> Scheduled pickup</span></div></div>
         </div>
       </section>
-      <section className="mx-auto grid max-w-6xl gap-4 px-4 py-6 md:grid-cols-2">
+      <h2 className="mt-9 text-3xl font-bold tracking-tight">Menu</h2>
+      <section className="grid gap-5 py-5 md:grid-cols-2">
         {menu.data?.results.length === 0 && <p>No meals available.</p>}
         {menu.data?.results.map((item) => <MenuItemCard key={item.id} item={item} restaurant={restaurant.data} />)}
       </section>

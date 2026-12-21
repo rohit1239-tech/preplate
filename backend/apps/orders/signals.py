@@ -11,7 +11,12 @@ from apps.orders.models import Order
 @receiver(post_save, sender=Order)
 def publish_order_status(sender, instance: Order, created: bool, **kwargs):
     fields = kwargs.get("update_fields")
-    if created or (fields is not None and "status" not in fields):
+    if created:
+        transaction.on_commit(
+            lambda: broadcast(instance, Order.Status.PLACED), robust=True
+        )
+        return
+    if fields is not None and "status" not in fields:
         return
     status = instance.status
     transaction.on_commit(lambda: broadcast(instance, status), robust=True)
@@ -22,18 +27,19 @@ def publish_order_status(sender, instance: Order, created: bool, **kwargs):
 
 
 def broadcast(instance: Order, status: str) -> None:
-    """Publish the committed status to the customer."""
+    """Refresh customer and owner views after commit."""
     channel_layer = get_channel_layer()
     if channel_layer:
-        async_to_sync(channel_layer.group_send)(
-            f"user_{instance.customer_id}",
-            {
-                "type": "order_status_update",
-                "payload": {
+        for recipient in {instance.customer_id, instance.restaurant.owner_id}:
+            async_to_sync(channel_layer.group_send)(
+                f"user_{recipient}",
+                {
                     "type": "order_status_update",
-                    "order_id": str(instance.id),
-                    "order_number": instance.order_number,
-                    "status": status,
+                    "payload": {
+                        "type": "order_status_update",
+                        "order_id": str(instance.id),
+                        "order_number": instance.order_number,
+                        "status": status,
+                    },
                 },
-            },
-        )
+            )

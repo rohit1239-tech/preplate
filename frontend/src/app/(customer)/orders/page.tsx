@@ -9,13 +9,44 @@ import { useAuthStore } from "@/store";
 import { listOrders } from "@/services/api";
 import { queryKeys } from "@/services/query-keys";
 import { formatMoney } from "@/lib/utils";
+import { PaymentAction } from "@/features/orders/payment-action";
+import { formatDateLabel, formatTime } from "@/lib/date";
 
 export default function OrdersPage() {
   const user = useAuthStore((state) => state.user);
   const { isConnected } = useOrderUpdates(!!user);
-  const orders = useQuery({ enabled: !!user, refetchInterval: isConnected ? false : 15000, queryKey: queryKeys.orders(user?.id), queryFn: () => listOrders({ page_size: 20 }) });
-  if (!user) return <main className="p-8"><Link href="/login">Sign in to see orders</Link></main>;
-  if (orders.isPending) return <main className="p-8">Loading orders…</main>;
-  if (orders.error) return <main className="p-8" role="alert">{orders.error.message}</main>;
-  return <main className="min-h-screen bg-background px-4 py-6"><div className="mx-auto max-w-4xl"><h1 className="text-3xl font-semibold">Orders</h1><div className="mt-6 space-y-3">{orders.data?.results.map((order) => <div key={order.id} className="rounded-xl border border-border bg-surface p-4"><div className="flex items-center justify-between"><div><p className="font-semibold">{order.order_number}</p><p className="text-sm text-text-secondary">{order.delivery_pin && <>PIN {order.delivery_pin} · </>}{formatMoney(order.total)}</p></div><OrderStatusBadge status={order.status} /></div></div>)}</div>{!orders.data?.results.length ? <div className="mt-8 rounded-xl border border-border bg-surface p-8 text-center"><p className="font-semibold">No orders yet</p><Button asChild className="mt-4"><Link href="/restaurants">Order food</Link></Button></div> : null}</div></main>;
+  const orders = useQuery({
+    enabled: !!user, refetchInterval: isConnected ? 30000 : 10000,
+    queryKey: queryKeys.orders(user?.id), queryFn: () => listOrders({ page_size: 20 }),
+  });
+
+  return (
+    <main className="mx-auto max-w-3xl space-y-5 px-4 py-10">
+      <h1 className="text-4xl font-bold">My orders</h1>
+      {!user ? <div className="panel"><p className="mb-4">Sign in to track your meals and see pickup PINs.</p>
+        <Button asChild><Link href="/login">Sign in</Link></Button></div> :
+        orders.isPending ? <p>Loading orders…</p> :
+        orders.error ? <p role="alert">{orders.error.message}</p> :
+        !orders.data.results.length ? <div className="panel"><p className="mb-4">No orders yet.</p><Button asChild><Link href="/restaurants">Browse restaurants</Link></Button></div> :
+        orders.data.results.map((order) => (
+          <article id={order.id} key={order.id} className="panel">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2>{order.restaurant_name}</h2><OrderStatusBadge status={order.status}/>
+            </div>
+            <p className="mt-3 font-medium">{formatDateLabel(order.delivery_date)} · {order.meal} · {order.pickup}</p>
+            <p className="text-sm">{formatTime(order.pickup_start)} – {formatTime(order.pickup_end)} IST</p>
+            <p className="mt-1 text-sm text-text-secondary">{order.order_number}</p>
+            <div className="my-4 space-y-2 border-y border-border py-4">
+              {order.items.map(item => <p key={item.id} className="flex justify-between gap-4"><span>{item.quantity} × {item.name}</span><span>{formatMoney(item.line_total)}</span></p>)}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <strong>Total {formatMoney(order.total)}</strong>
+              {order.delivery_pin && !["DELIVERED","CANCELLED"].includes(order.status) &&
+                <p className="rounded-xl bg-secondary px-4 py-2 text-sm text-primary">Pickup PIN <strong className="ml-2 text-lg tracking-widest">{order.delivery_pin}</strong></p>}
+            </div>
+            {order.payment_method !== "COD" && <PaymentAction order={order} />}
+          </article>
+        ))}
+    </main>
+  );
 }

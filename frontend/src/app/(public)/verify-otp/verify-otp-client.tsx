@@ -2,6 +2,7 @@
 
 import { demoMode } from "@/lib/config";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation } from "@tanstack/react-query";
@@ -15,7 +16,7 @@ import type { UserRole } from "@/types";
 
 const roleRedirects: Record<UserRole, string> = {
   CUSTOMER: "/locations",
-  RESTAURANT_ADMIN: "/restaurant/orders",
+  RESTAURANT_ADMIN: "/restaurant",
   PLATFORM_ADMIN: "/admin",
 };
 
@@ -32,17 +33,18 @@ export function VerifyOtpClient({ phone, role }: { phone: string; role: UserRole
   });
 
   return (
-    <main className="grid min-h-screen place-items-center bg-background px-4">
-      <section className="w-full max-w-md rounded-xl border border-border bg-surface p-6 shadow-[var(--shadow-md)]">
+    <main className="grid place-items-center px-4 py-16">
+      <section className="panel w-full max-w-md">
         <div className="mb-5 flex size-12 items-center justify-center rounded-xl bg-success-surface text-success"><ShieldCheck className="size-6" /></div>
-        <h1 className="text-3xl font-semibold">Verify OTP</h1>
-        <p className="mt-2 text-text-secondary">Sent to {phone}.</p>
+        <h1 className="text-3xl font-semibold">Check your phone</h1>
+        <p className="mt-2 text-text-secondary">Enter the six-digit code for {phone}.</p>
 
-        <div className="mt-6 space-y-4">
-          <Input aria-label="Verification code" autoComplete="one-time-code" value={otp} onChange={(event) => setOtp(event.target.value)} inputMode="numeric" maxLength={6} />
-          <Button className="w-full" isLoading={mutation.isPending} onClick={() => mutation.mutate()}>Verify and continue</Button>
+        <form className="mt-6 space-y-4" onSubmit={(event) => { event.preventDefault(); mutation.mutate(); }}>
+          <Input required pattern="[0-9]{6}" className="text-center text-2xl tracking-[.35em]" aria-label="Verification code" autoComplete="one-time-code" value={otp} onChange={(event) => setOtp(event.target.value)} inputMode="numeric" maxLength={6} />
+          <Button className="w-full" isLoading={mutation.isPending} type="submit">Verify and continue</Button>
           {mutation.error ? <p className="text-sm text-error">{mutation.error.message}</p> : null}
-        </div>
+          <Link href="/login" className="block text-center text-sm text-primary underline">Change phone number</Link>
+        </form>
       </section>
     </main>
   );

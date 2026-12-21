@@ -1,111 +1,33 @@
-# 🍽️ Preplate – Real-Time Food Ordering & Management Platform
+# Preplate
 
-Preplate is a full-stack food ordering and management platform designed to streamline order processing, scheduling, authentication, and real-time order tracking.
+Preplate helps a kitchen answer a question before lunch and dinner each day. How many paid meals should we cook?
 
-Built using **Django, PostgreSQL, Redis, Celery, and Next.js**, the application uses a modular monolith architecture with asynchronous task execution and real-time communication.
+## Charminar Biryani Point, Jabalpur
 
-## 🚀 Key Features
+Rohit Yengantiwar built Preplate as a solo project at IIIT Jabalpur. Muhammad Bhai, the owner of Charminar Biryani Point, used to spend about two hours a day checking individual WhatsApp orders and chasing payment screenshots. Cancellations after cooking left the kitchen with food it had already paid to prepare.
 
-- **OTP-Based Authentication:** Secure user authentication using OTP verification.
-- **Role-Based Access Control (RBAC):** Role-based permissions to control access to different application functionalities.
-- **Order Management:** Complete order lifecycle management with a structured state machine.
-- **PIN-Based Order Verification:** PIN verification to validate order-related operations and eliminate manual screenshot-based payment checks.
-- **Scheduled Orders:** Supports 40+ concurrent scheduled orders per day through reliable queue-based task execution.
-- **Real-Time Order Tracking:** Uses Django Channels and WebSockets to provide instant order status updates.
-- **Asynchronous Task Processing:** Celery and Redis handle background and scheduled tasks.
-- **Centralized Caching:** Redis supports efficient caching and real-time communication infrastructure.
+The owner reported using Preplate in daily service to see confirmed counts before cooking and avoid chasing individual chats. This repository includes a local demonstration of that workflow. The prices, phone numbers, photos, pickup points and meal times are examples. The Razorpay integration in this revision requires separate setup and testing.
 
-## 🛠️ Tech Stack
+## From preorder to pickup
 
-| Category | Technologies |
-|---|---|
-| Frontend | Next.js, React.js |
-| Backend | Python, Django |
-| Database | PostgreSQL |
-| Caching | Redis |
-| Message Broker | Redis |
-| Task Queue | Celery |
-| Real-Time Communication | Django Channels, WebSockets |
-| Authentication | OTP, RBAC |
-| Version Control | Git, GitHub |
+1. A customer selects one restaurant, pickup point, service date and lunch or dinner slot. The server checks the cutoff in India Standard Time and reserves capacity at cart checkout.
+2. At a prepaid kitchen, the reservation lasts ten minutes or until cutoff, whichever comes first. Only a verified payment capture confirms the order and releases the customer’s pickup PIN.
+3. The owner opens **Kitchen dashboard** and selects the service date. Each slot shows paid orders, unpaid reservations and a prep list by dish. Two biryanis in one order count as one paid order and two portions. Cash orders remain separate.
+4. The kitchen marks tickets as cooking, dispatched and ready for collection. The customer shows the four-digit PIN at pickup. Staff enter it to complete handoff.
 
-## 🏗️ Architecture
+Django REST Framework handles checkout and payment events. PostgreSQL stores orders, Redis backs Channels and Celery, and Next.js renders the customer and merchant views. WebSockets update both sides after commit. Periodic refresh covers interrupted connections.
 
-Preplate follows a **Modular Monolith Architecture**, keeping related business logic organized into independent modules while maintaining a unified backend application.
+## Try the workflow locally
 
-### High-Level Architecture
+Follow the setup instructions below. Use two separate browser profiles to keep the customer and kitchen sessions independent.
 
-```text
-              ┌──────────────────┐
-              │    Next.js       │
-              │    Frontend      │
-              └────────┬─────────┘
-                       │
-                HTTP / WebSocket
-                       │
-              ┌────────▼─────────┐
-              │     Django       │
-              │   Backend API    │
-              └────────┬─────────┘
-                       │
-          ┌────────────┼─────────────┐
-          │            │             │
-     ┌────▼────┐  ┌────▼────┐  ┌─────▼─────┐
-     │PostgreSQL│  │  Redis  │  │  Django   │
-     │ Database │  │  Cache  │  │ Channels  │
-     └─────────┘  └─────────┘  └───────────┘
-                       │
-                ┌──────▼──────┐
-                │   Celery    │
-                │   Workers   │
-                └──────┬──────┘
-                       │
-                ┌──────▼──────┐
-                │  Redis      │
-                │Message Broker│
-                └─────────────┘
-```
+| Role | Local phone | Where to go |
+| --- | --- | --- |
+| Customer | `9999990002` | [Restaurants](http://localhost:3000/restaurants) |
+| Restaurant owner | `9999990001` | [Kitchen dashboard](http://localhost:3000/restaurant) |
+| Platform admin | `9999990000` | [Platform dashboard](http://localhost:3000/admin) |
 
-## ⚙️ Core Technical Implementations
-
-### 1. Scheduled Order Processing
-- Implemented asynchronous task execution using Celery and Redis.
-- Supports 40+ concurrent scheduled orders per day.
-- Uses background workers to execute scheduled operations without blocking API requests.
-
-### 2. Authentication & Authorization
-- Implemented OTP-based user authentication.
-- Integrated Role-Based Access Control (RBAC).
-- Added PIN-based verification for order-related operations.
-
-### 3. Order Lifecycle Management
-- Designed an order lifecycle state machine to manage order transitions.
-- Ensures structured order processing and verification.
-- Reduces dependency on manual screenshot-based payment verification.
-
-### 4. Real-Time Order Tracking
-- Integrated Django Channels and WebSockets.
-- Streams order status changes to signed-in customers and falls back to polling if disconnected.
-- Reduced manual coordination effort by approximately 2+ hours per day.
-
-## 📁 Project Structure
-
-```text
-preplate/
-│
-├── backend/
-│   └── Django backend application
-│
-├── frontend/
-│   └── Next.js frontend application
-│
-├── docs/
-│   └── Project documentation
-│
-├── .gitignore
-├── AGENTS.md
-└── README.md
-```
+Use local OTP `123456`. Choose Charminar Biryani Point, add meals, select a pickup point and check out. From **My orders**, select **Pay online** and **Simulate payment**. The local simulator is available only with local debug settings and no Razorpay key ID. No funds move. Select the same date on the kitchen dashboard. The demo defaults to tomorrow for customer pickup.
 
 ## 💻 Getting Started
 
@@ -113,7 +35,7 @@ Use Python 3.12+ and Node.js 22+ with npm. Local development uses SQLite, an in-
 
 ### Backend
 
-Run these commands in the backend directory after creating and activating a virtual environment.
+Create and activate a virtual environment in the backend directory. Set the local settings module before starting Uvicorn.
 
 ```sh
 python -m pip install -r requirements.txt
@@ -139,7 +61,7 @@ Open [Preplate](http://localhost:3000). The development client uses the local AP
 
 ### Verification
 
-From the backend directory, run `python manage.py test --settings=config.settings.test` and `python manage.py makemigrations --check --dry-run`. From the frontend directory, run `npm run lint` and `npm run build`.
+From the backend directory, run `python manage.py test --settings=config.settings.test` and `python manage.py makemigrations --check --dry-run`. From the frontend directory, run `npm test`, `npm run lint` and `npm run build`.
 
 ### Production configuration
 
@@ -154,25 +76,23 @@ Use `DJANGO_SETTINGS_MODULE=config.settings.prod` and set the following values t
 | `REDIS_URL` | Shared cache, WebSocket channel layer and Celery broker |
 | `OTP_SMS_URL` | HTTPS gateway accepting a JSON POST with phone and otp fields |
 | `OTP_SMS_TOKEN` | Bearer token for the SMS gateway |
+| `RAZORPAY_KEY_ID` | Checkout key for the merchant collecting payment |
+| `RAZORPAY_KEY_SECRET` | Server-side credential for creating gateway orders |
+| `RAZORPAY_WEBHOOK_SECRET` | Separate secret for authenticating capture notifications |
 
 The gateway must return a successful HTTP response only after accepting the SMS. Missing delivery configuration returns HTTP 503. Keep credentials out of Git and frontend variables. Review existing admin accounts before rollout because earlier versions accepted roles from clients.
 
 Run migrations before starting `uvicorn config.asgi:application` behind an HTTPS proxy with WebSocket forwarding. Run `celery -A config worker -l info` separately for notifications.
 
-## 📈 Project Impact
 
-- Architected a modular monolith backend handling **40+ concurrent scheduled orders/day**.
-- Implemented OTP authentication, RBAC, and PIN-based verification.
-- Built real-time order tracking using Django Channels and WebSockets.
-- Reduced manual order coordination effort by **2+ hours/day**.
-- Implemented asynchronous background processing using Celery and Redis.
+### Enable prepaid service
 
-## 👨‍💻 Author
+This integration uses one merchant account per deployment. Existing restaurants keep their cash workflow. Enable **Prepaid only** in Django Admin only for the restaurant receiving the configured account’s payments. Apply the migrations first. Never run the demo seed against a live database.
 
-**Rohit Yengantiwar**
+Configure [Razorpay Standard Checkout](https://razorpay.com/docs/payments/payment-gateway/web-integration/standard/integration-steps/) in test mode and subscribe to `payment.captured` at `https://<backend-host>/api/v1/payments/webhook/`. Configure capture in the merchant account. Set the [webhook signing secret](https://razorpay.com/docs/webhooks/validate-test/) separately from the API secret. Verify the complete flow with test credentials before using live keys.
 
-- GitHub: [@rohit1239-tech](https://github.com/rohit1239-tech)
+The backend checks the signature, gateway order, amount, currency and captured status. Retrying a capture with the same payment ID is safe. The kitchen counts confirmations received before the deadline. A capture received after expiry or cancellation appears under refund review with its payment reference. Reconcile and issue refunds in the merchant’s Razorpay dashboard. Refunds are manual.
 
----
+## Author
 
-⭐ If you find this project interesting, consider giving the repository a star!
+[Rohit Yengantiwar](https://github.com/rohit1239-tech)
